@@ -39,7 +39,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     var folders by mutableStateOf<List<FolderGroup>>(emptyList()); private set
     var loading by mutableStateOf(false); private set
     var loaded by mutableStateOf(false); private set
-    var includeVideo by mutableStateOf(store.includeVideo); private set
+    var includeVideo by mutableStateOf(store.includeVideo); @set:JvmName("setIncludeVideoInternal") private set
     private var byKey by mutableStateOf<Map<String, Song>>(emptyMap())
 
     // ---- Listas ----
@@ -49,7 +49,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Ajustes ----
     var paletteIndex by mutableIntStateOf(store.palette); private set
-    var themeMode by mutableIntStateOf(store.themeMode); private set
+    var themeMode by mutableIntStateOf(store.themeMode); @set:JvmName("setThemeModeInternal") private set
 
     fun setPalette(i: Int) {
         paletteIndex = i
@@ -68,7 +68,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     var durationMs by mutableLongStateOf(0L); private set
     var shuffle by mutableStateOf(false); private set
     var repeat by mutableIntStateOf(Player.REPEAT_MODE_OFF); private set
-    var speed by mutableFloatStateOf(1f); private set
+    var speed by mutableFloatStateOf(1f); @set:JvmName("setSpeedInternal") private set
     var queue by mutableStateOf<List<Song>>(emptyList()); private set
     var queueIndex by mutableIntStateOf(0); private set
     var sleepEnd by mutableLongStateOf(0L); private set
