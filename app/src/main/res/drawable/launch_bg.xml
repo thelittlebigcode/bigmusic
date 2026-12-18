@@ -4,6 +4,6 @@
     <item
         android:width="180dp"
         android:height="180dp"
-        android:drawable="@drawable/ic_cassette"
+        android:drawable="@drawable/ic_vinyl"
         android:gravity="center" />
 </layer-list>

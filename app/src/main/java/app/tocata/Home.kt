@@ -1,7 +1,5 @@
 package app.tocata
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
@@ -31,7 +30,6 @@ import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -42,7 +40,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/** Pantalla de inicio: carrusel con lo último que sonó y botones grandes a cada sección. */
+/** Inicio: carrusel con lo último que sonó y botones grandes a cada sección. */
 @Composable
 fun HomeScreen(ui: Ui, onSection: (Int) -> Unit, onSettings: () -> Unit, onSearch: () -> Unit) {
     val vm = ui.vm
@@ -51,52 +49,53 @@ fun HomeScreen(ui: Ui, onSection: (Int) -> Unit, onSettings: () -> Unit, onSearc
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp),
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
                 Text("Tocata", style = Ty.h1, color = pal.ink)
-                Text("tu música, a la antigua", style = Ty.label, color = pal.muted)
+                Text("Tu música, en vinilo", style = Ty.sub, color = pal.muted)
             }
-            IconButton(onClick = onSearch) { Icon(Icons.Outlined.Search, "Buscar", tint = pal.ink) }
-            IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Configuración", tint = pal.ink) }
+            RoundIcon(Icons.Outlined.Search, "Buscar", onSearch)
+            Spacer(Modifier.width(10.dp))
+            RoundIcon(Icons.Outlined.Settings, "Configuración", onSettings)
         }
 
-        Spacer(Modifier.height(22.dp))
-        SectionLabel("Últimas reproducidas", Modifier.padding(horizontal = 20.dp))
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(26.dp))
+        Text("Últimas reproducidas", style = Ty.title, color = pal.ink, modifier = Modifier.padding(horizontal = 20.dp))
+        Spacer(Modifier.height(14.dp))
 
         if (recent.isEmpty()) {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                CassetteView(false, 0f, null, Modifier.fillMaxWidth(0.8f), title = "Cinta virgen")
-                Spacer(Modifier.height(10.dp))
+                VinylView(null, false, Modifier.fillMaxWidth(0.5f))
+                Spacer(Modifier.height(18.dp))
                 Text("Lo último que escuches aparecerá aquí.", style = Ty.sub, color = pal.muted)
             }
         } else {
             val pager = rememberPagerState { recent.size }
             HorizontalPager(
                 state = pager,
-                contentPadding = PaddingValues(horizontal = 20.dp),
-                pageSize = PageSize.Fixed(230.dp),
-                pageSpacing = 14.dp
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
+                pageSize = PageSize.Fixed(220.dp),
+                pageSpacing = 16.dp
             ) { i ->
                 RecentCard(recent[i]) { ui.play(recent, i) }
             }
         }
 
-        Spacer(Modifier.height(28.dp))
-        SectionLabel("Biblioteca", Modifier.padding(horizontal = 20.dp))
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(20.dp))
+        Text("Biblioteca", style = Ty.title, color = pal.ink, modifier = Modifier.padding(horizontal = 20.dp))
+        Spacer(Modifier.height(14.dp))
 
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 BigButton("Recientes", "${vm.recents.size}", Icons.Outlined.History, Modifier.weight(1f)) { onSection(0) }
                 BigButton("Canciones", "${vm.songs.size}", Icons.Outlined.LibraryMusic, Modifier.weight(1f)) { onSection(1) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 BigButton("Álbumes", "${vm.albums.size}", Icons.Outlined.Album, Modifier.weight(1f)) { onSection(2) }
                 BigButton("Carpetas", "${vm.folders.size}", Icons.Outlined.Folder, Modifier.weight(1f)) { onSection(3) }
             }
@@ -112,18 +111,15 @@ fun HomeScreen(ui: Ui, onSection: (Int) -> Unit, onSettings: () -> Unit, onSearc
 @Composable
 private fun RecentCard(song: Song, onClick: () -> Unit) {
     val pal = LocalPal.current
-    val shape = RoundedCornerShape(6.dp)
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(pal.surface)
-            .border(1.dp, pal.line, shape)
+            .softCard(pal, 22.dp)
             .clickable(onClick = onClick)
-            .padding(10.dp)
+            .padding(12.dp)
     ) {
-        Cover(song, Modifier.fillMaxWidth().aspectRatio(1f), px = 420, corner = 3.dp)
-        Spacer(Modifier.height(10.dp))
+        Cover(song, Modifier.fillMaxWidth().aspectRatio(1f), px = 420, corner = 16.dp)
+        Spacer(Modifier.height(12.dp))
         Text(song.title, style = Ty.row, color = pal.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(song.artist, style = Ty.sub, color = pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -139,25 +135,19 @@ private fun BigButton(
     onClick: () -> Unit
 ) {
     val pal = LocalPal.current
-    val shape = RoundedCornerShape(6.dp)
     val iconBox: @Composable () -> Unit = {
         Box(
-            Modifier.size(48.dp).background(pal.accent, RoundedCornerShape(4.dp)),
+            Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(pal.tile),
             contentAlignment = Alignment.Center
-        ) { Icon(icon, null, tint = pal.onAccent, modifier = Modifier.size(28.dp)) }
+        ) { Icon(icon, null, tint = pal.ink, modifier = Modifier.size(26.dp)) }
     }
     val texts: @Composable () -> Unit = {
         Column {
-            Text(label, style = Ty.h2, color = pal.ink)
-            Text(count, style = Ty.counterSmall, color = pal.muted)
+            Text(label, style = Ty.title, color = pal.ink)
+            Text(count, style = Ty.counter, color = pal.muted)
         }
     }
-    val base = modifier
-        .clip(shape)
-        .background(pal.surface)
-        .border(1.dp, pal.line, shape)
-        .clickable(onClick = onClick)
-        .padding(16.dp)
+    val base = modifier.softCard(pal, 20.dp).clickable(onClick = onClick).padding(16.dp)
     if (wide) {
         Row(base, verticalAlignment = Alignment.CenterVertically) {
             iconBox()
@@ -167,7 +157,7 @@ private fun BigButton(
     } else {
         Column(base) {
             iconBox()
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             texts()
         }
     }

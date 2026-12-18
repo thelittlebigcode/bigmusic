@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -16,7 +15,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,14 +30,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -49,7 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
 
-/** Acciones compartidas por las listas. Al reproducir se abre el casete. */
+/** Acciones compartidas por las listas. Al reproducir se abre el disco. */
 class Ui(
     val vm: PlayerViewModel,
     val addToList: (List<Song>) -> Unit,
@@ -156,18 +157,15 @@ fun App(vm: PlayerViewModel) {
 @Composable
 private fun SplashScreen() {
     val pal = LocalPal.current
-    var target by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) { target = 1f }
-    val p by animateFloatAsState(target, tween(1700, easing = LinearEasing), label = "splash")
     Column(
         Modifier.fillMaxSize().background(pal.bg).pointerInput(Unit) {},
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        CassetteView(true, p, null, Modifier.fillMaxWidth(0.72f), title = "Tocata")
-        Spacer(Modifier.height(24.dp))
+        VinylView(null, true, Modifier.fillMaxWidth(0.58f))
+        Spacer(Modifier.height(30.dp))
         Text("Tocata", style = Ty.h1, color = pal.ink)
-        Text("tu música, a la antigua", style = Ty.label, color = pal.muted)
+        Text("Tu música, en vinilo", style = Ty.sub, color = pal.muted)
     }
 }
 
@@ -177,27 +175,42 @@ private fun SplashScreen() {
 private fun MiniPlayer(vm: PlayerViewModel, onOpen: () -> Unit) {
     val s = vm.current ?: return
     val pal = LocalPal.current
-    val frac = if (vm.durationMs > 0) (vm.positionMs.toFloat() / vm.durationMs).coerceIn(0f, 1f) else 0f
-    Column(Modifier.fillMaxWidth().background(pal.surface).clickable(onClick = onOpen).navigationBarsPadding()) {
-        Line()
+    val shape = RoundedCornerShape(22.dp)
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier
+                .fillMaxWidth()
+                .shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.18f))
+                .clip(shape)
+                .background(pal.ink)
+                .clickable(onClick = onOpen)
+                .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CassetteView(vm.isPlaying, frac, null, Modifier.width(76.dp), detailed = false)
+            VinylView(s, vm.isPlaying, Modifier.size(50.dp), shadow = false, artPx = 160)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(s.title, style = Ty.row, color = pal.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(s.artist, style = Ty.sub, color = pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(s.title, style = Ty.row, color = pal.onInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(s.artist, style = Ty.sub, color = pal.onInk.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            IconButton(onClick = { vm.togglePlay() }) {
+            val fav = vm.isFav(s.key)
+            IconButton(onClick = { vm.toggleFav(s.key) }) {
+                Icon(
+                    if (fav) Icons.Filled.Favorite else Icons.Outlined.Favorite, "Favorito",
+                    tint = if (fav) pal.accent else pal.onInk.copy(alpha = 0.85f)
+                )
+            }
+            Box(
+                Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(pal.surface)
+                    .clickable { vm.togglePlay() },
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(
                     if (vm.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
                     if (vm.isPlaying) "Pausar" else "Reproducir",
-                    tint = pal.ink, modifier = Modifier.size(30.dp)
+                    tint = pal.ink, modifier = Modifier.size(26.dp)
                 )
             }
-            IconButton(onClick = { vm.next() }) { Icon(Icons.Outlined.SkipNext, "Siguiente", tint = pal.ink) }
         }
     }
 }
@@ -238,16 +251,13 @@ private fun SongMenu(
 }
 
 @Composable
-private fun ActionBar(ui: Ui, songs: List<Song>, trailing: (@Composable () -> Unit)? = null) {
+private fun ActionBar(ui: Ui, songs: List<Song>) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Btn("Reproducir", Icons.Outlined.PlayArrow, filled = true) { ui.play(songs, 0) }
-        Btn("Aleatorio", Icons.Outlined.Shuffle) { ui.shuffle(songs) }
-        Spacer(Modifier.weight(1f))
-        trailing?.invoke()
+        Btn("Reproducir", Icons.Outlined.PlayArrow, filled = true, modifier = Modifier.weight(1f)) { ui.play(songs, 0) }
+        Btn("Aleatorio", Icons.Outlined.Shuffle, modifier = Modifier.weight(1f)) { ui.shuffle(songs) }
     }
 }
 
@@ -261,14 +271,23 @@ private fun SongList(
     header: (@Composable () -> Unit)? = null,
     extraMenu: (@Composable (Song, () -> Unit) -> Unit)? = null
 ) {
+    val pal = LocalPal.current
     if (songs.isEmpty() && header == null) {
         Empty(emptyTitle, emptyBody)
         return
     }
     val currentKey = ui.vm.current?.key
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 8.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp)) {
         if (header != null) item { header() }
         if (showActions && songs.isNotEmpty()) item { ActionBar(ui, songs) }
+        if (songs.isEmpty()) {
+            item {
+                Text(
+                    "$emptyTitle. $emptyBody", style = Ty.sub, color = pal.muted,
+                    modifier = Modifier.padding(20.dp)
+                )
+            }
+        }
         itemsIndexed(songs, key = { i, s -> "$i:${s.key}" }) { i, s ->
             SongRow(
                 song = s,
@@ -283,6 +302,20 @@ private fun SongList(
 @Composable
 private fun RecentsTab(ui: Ui) {
     SongList(ui, ui.vm.recentSongs(), "Aún no hay nada reciente", "Lo que escuches aparecerá aquí.")
+}
+
+@Composable
+private fun SortChip(label: String, onClick: () -> Unit) {
+    val pal = LocalPal.current
+    Row(
+        Modifier.clip(RoundedCornerShape(12.dp)).background(pal.tile).clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.AutoMirrored.Outlined.Sort, null, tint = pal.ink, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = Ty.counter, color = pal.ink)
+    }
 }
 
 @Composable
@@ -310,15 +343,14 @@ private fun SongsTab(ui: Ui) {
     SongList(
         ui, sorted, header = {
             Column {
-                ActionBar(ui, sorted) {
-                    Btn(sort.label, Icons.AutoMirrored.Outlined.Sort) {
-                        sort = SortBy.values()[(sort.ordinal + 1) % SortBy.values().size]
-                    }
+                ActionBar(ui, sorted)
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("${sorted.size} canciones", style = Ty.counter, color = pal.muted, modifier = Modifier.weight(1f))
+                    SortChip(sort.label) { sort = SortBy.values()[(sort.ordinal + 1) % SortBy.values().size] }
                 }
-                Text(
-                    "${sorted.size} canciones", style = Ty.counterSmall, color = pal.muted,
-                    modifier = Modifier.padding(start = 16.dp, bottom = 4.dp)
-                )
             }
         }
     )
@@ -333,19 +365,35 @@ private fun AlbumsTab(vm: PlayerViewModel, onOpen: (Long) -> Unit) {
     }
     LazyVerticalGrid(
         GridCells.Fixed(2),
-        contentPadding = PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         items(vm.albums, key = { it.id }) { a ->
             Column(Modifier.clickable { onOpen(a.id) }) {
-                Cover(a.songs.first(), Modifier.fillMaxWidth().aspectRatio(1f), px = 400)
-                Spacer(Modifier.height(8.dp))
+                Cover(
+                    a.songs.first(),
+                    Modifier.fillMaxWidth().aspectRatio(1f).shadow(
+                        8.dp, RoundedCornerShape(20.dp),
+                        ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.14f)
+                    ),
+                    px = 400, corner = 20.dp
+                )
+                Spacer(Modifier.height(10.dp))
                 Text(a.name, style = Ty.row, color = pal.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(a.artist, style = Ty.sub, color = pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
+}
+
+@Composable
+private fun IconTile(icon: ImageVector, tint: Color) {
+    val pal = LocalPal.current
+    Box(
+        Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(pal.tile),
+        contentAlignment = Alignment.Center
+    ) { Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp)) }
 }
 
 @Composable
@@ -359,10 +407,10 @@ private fun FoldersTab(vm: PlayerViewModel, onOpen: (String) -> Unit) {
         items(vm.folders.size) { i ->
             val f = vm.folders[i]
             Row(
-                Modifier.fillMaxWidth().clickable { onOpen(f.path) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().clickable { onOpen(f.path) }.padding(horizontal = 18.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Outlined.Folder, null, tint = pal.ink, modifier = Modifier.size(28.dp))
+                IconTile(Icons.Outlined.Folder, pal.ink)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(f.name, style = Ty.row, color = pal.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -384,15 +432,15 @@ private fun PlaylistsTab(vm: PlayerViewModel, onOpen: (String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize()) {
         item {
             Row(Modifier.padding(16.dp)) {
-                Btn("Nueva lista", Icons.Outlined.Add, filled = true) { creating = true }
+                Btn("Nueva lista", Icons.Outlined.Add, filled = true, modifier = Modifier.fillMaxWidth()) { creating = true }
             }
         }
         item {
-            PlaylistRow("Favoritos", vm.favs.size, Icons.Outlined.Favorite, onClick = { onOpen(FAV_ID) }, menu = null)
+            PlaylistRow("Favoritos", vm.favs.size, Icons.Outlined.Favorite, pal.accent, onClick = { onOpen(FAV_ID) }, menu = null)
         }
         items(vm.playlists.size) { i ->
             val p = vm.playlists[i]
-            PlaylistRow(p.name, p.keys.size, Icons.AutoMirrored.Outlined.QueueMusic, onClick = { onOpen(p.id) }) { dismiss ->
+            PlaylistRow(p.name, p.keys.size, Icons.AutoMirrored.Outlined.QueueMusic, pal.ink, onClick = { onOpen(p.id) }) { dismiss ->
                 MenuItem("Cambiar nombre") { dismiss(); renaming = p }
                 MenuItem("Eliminar lista") { dismiss(); deleting = p }
             }
@@ -401,7 +449,7 @@ private fun PlaylistsTab(vm: PlayerViewModel, onOpen: (String) -> Unit) {
             item {
                 Text(
                     "Crea una lista y añade canciones desde el menú de cada una.",
-                    style = Ty.sub, color = pal.muted, modifier = Modifier.padding(16.dp)
+                    style = Ty.sub, color = pal.muted, modifier = Modifier.padding(20.dp)
                 )
             }
         }
@@ -419,7 +467,7 @@ private fun PlaylistsTab(vm: PlayerViewModel, onOpen: (String) -> Unit) {
             confirmButton = { TBtn("Eliminar") { vm.deletePlaylist(p.id); deleting = null } },
             dismissButton = { TBtn("Cancelar") { deleting = null } },
             containerColor = pal.surface,
-            shape = RoundedCornerShape(6.dp)
+            shape = RoundedCornerShape(22.dp)
         )
     }
 }
@@ -429,19 +477,17 @@ private fun PlaylistRow(
     name: String,
     count: Int,
     icon: ImageVector,
+    tint: Color,
     onClick: () -> Unit,
     menu: (@Composable (dismiss: () -> Unit) -> Unit)?
 ) {
     val pal = LocalPal.current
     var open by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 18.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier.size(46.dp).background(pal.accent, RoundedCornerShape(4.dp)),
-            contentAlignment = Alignment.Center
-        ) { Icon(icon, null, tint = pal.onAccent) }
+        IconTile(icon, tint)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(name, style = Ty.row, color = pal.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -449,34 +495,72 @@ private fun PlaylistRow(
         }
         if (menu != null) {
             Box {
-                IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreVert, "Más opciones", tint = pal.muted) }
-                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                    menu { open = false }
-                }
+                IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreHoriz, "Más opciones", tint = pal.muted) }
+                DropdownMenu(expanded = open, onDismissRequest = { open = false }) { menu { open = false } }
             }
         } else Spacer(Modifier.width(48.dp))
     }
 }
 
 @Composable
-private fun DetailScreen(ui: Ui, d: Detail, onBack: () -> Unit) {
-    val songs = ui.vm.songsOf(d)
-    Column(Modifier.fillMaxSize()) {
-        ScreenHeader(ui.vm.titleOf(d), onBack)
-        val playlistId = (d as? Detail.OfPlaylist)?.id?.takeIf { it != FAV_ID }
-        val removeItem: @Composable (Song, () -> Unit) -> Unit = { s, dismiss ->
-            if (playlistId != null) {
-                MenuItem("Quitar de la lista") { ui.vm.removeFromPlaylist(playlistId, s.key); dismiss() }
-            } else {
-                MenuItem("Quitar de favoritos") { ui.vm.toggleFav(s.key); dismiss() }
+private fun DetailHeader(kind: String, title: String, subtitle: String, cover: Song?, count: Int) {
+    val pal = LocalPal.current
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Cover(
+            cover,
+            Modifier.size(112.dp).shadow(
+                10.dp, RoundedCornerShape(22.dp),
+                ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.18f)
+            ),
+            px = 320, corner = 22.dp
+        )
+        Spacer(Modifier.width(18.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                "$kind • " + if (count == 1) "1 canción" else "$count canciones",
+                style = Ty.sub, color = pal.muted
+            )
+            Text(title, style = Ty.h2, color = pal.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (subtitle.isNotEmpty()) {
+                Text(subtitle, style = Ty.sub, color = pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        val extra = if (d is Detail.OfPlaylist) removeItem else null
+    }
+}
+
+@Composable
+private fun DetailScreen(ui: Ui, d: Detail, onBack: () -> Unit) {
+    val songs = ui.vm.songsOf(d)
+    val kind = when (d) {
+        is Detail.OfAlbum -> "Álbum"
+        is Detail.OfFolder -> "Carpeta"
+        is Detail.OfPlaylist -> if (d.id == FAV_ID) "Favoritos" else "Lista"
+    }
+    val subtitle = when (d) {
+        is Detail.OfAlbum -> ui.vm.albums.firstOrNull { it.id == d.id }?.artist ?: ""
+        is Detail.OfFolder -> d.path
+        is Detail.OfPlaylist -> ""
+    }
+    val playlistId = (d as? Detail.OfPlaylist)?.id?.takeIf { it != FAV_ID }
+    val removeItem: @Composable (Song, () -> Unit) -> Unit = { s, dismiss ->
+        if (playlistId != null) {
+            MenuItem("Quitar de la lista") { ui.vm.removeFromPlaylist(playlistId, s.key); dismiss() }
+        } else {
+            MenuItem("Quitar de favoritos") { ui.vm.toggleFav(s.key); dismiss() }
+        }
+    }
+    val extra = if (d is Detail.OfPlaylist) removeItem else null
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader("", onBack)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             SongList(
                 ui, songs, emptyTitle = "Esta lista está vacía",
                 emptyBody = "Añade canciones desde el menú de cada una.",
-                showActions = true, extraMenu = extra
+                showActions = true, extraMenu = extra,
+                header = { DetailHeader(kind, ui.vm.titleOf(d), subtitle, songs.firstOrNull(), songs.size) }
             )
         }
     }
@@ -490,29 +574,37 @@ private fun SearchScreen(ui: Ui, onBack: () -> Unit) {
     LaunchedEffect(Unit) { focus.requestFocus() }
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().height(60.dp).padding(end = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Volver", tint = pal.ink)
-            }
-            BasicTextField(
-                value = query, onValueChange = { query = it }, singleLine = true,
-                textStyle = Ty.body.copy(color = pal.ink),
-                cursorBrush = SolidColor(pal.ink),
-                modifier = Modifier.weight(1f).focusRequester(focus),
-                decorationBox = { inner ->
-                    Box {
-                        if (query.isEmpty()) Text("Buscar canciones, artistas, álbumes", style = Ty.body, color = pal.muted)
-                        inner()
+            RoundIcon(Icons.AutoMirrored.Outlined.ArrowBack, "Volver", onBack)
+            Spacer(Modifier.width(12.dp))
+            Row(
+                Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).background(pal.tile).padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Outlined.Search, null, tint = pal.muted, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                BasicTextField(
+                    value = query, onValueChange = { query = it }, singleLine = true,
+                    textStyle = Ty.body.copy(color = pal.ink),
+                    cursorBrush = SolidColor(pal.ink),
+                    modifier = Modifier.weight(1f).focusRequester(focus),
+                    decorationBox = { inner ->
+                        Box {
+                            if (query.isEmpty()) Text("Buscar canciones, artistas, álbumes", style = Ty.body, color = pal.muted)
+                            inner()
+                        }
                     }
+                )
+                if (query.isNotEmpty()) {
+                    Icon(
+                        Icons.Outlined.Close, "Borrar", tint = pal.muted,
+                        modifier = Modifier.size(20.dp).clickable { query = "" }
+                    )
                 }
-            )
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "Borrar", tint = pal.muted) }
             }
         }
-        Line()
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val results = remember(query, ui.vm.songs) { ui.vm.search(query) }
             if (query.isBlank()) Empty("Busca en tu música", "Escribe un título, artista o álbum.")
@@ -534,6 +626,7 @@ fun NameDialog(title: String, initial: String, confirm: String, onConfirm: (Stri
             OutlinedTextField(
                 value = text, onValueChange = { text = it }, singleLine = true,
                 placeholder = { Text("Nombre de la lista") },
+                shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = pal.ink, unfocusedBorderColor = pal.line,
                     focusedTextColor = pal.ink, unfocusedTextColor = pal.ink, cursorColor = pal.ink
@@ -543,7 +636,7 @@ fun NameDialog(title: String, initial: String, confirm: String, onConfirm: (Stri
         confirmButton = { TBtn(confirm) { if (text.isNotBlank()) onConfirm(text) } },
         dismissButton = { TBtn("Cancelar", onDismiss) },
         containerColor = pal.surface,
-        shape = RoundedCornerShape(6.dp)
+        shape = RoundedCornerShape(22.dp)
     )
 }
 
@@ -573,7 +666,7 @@ fun AddToPlaylistDialog(vm: PlayerViewModel, songs: List<Song>, onDismiss: () ->
         },
         confirmButton = { TBtn("Cerrar", onDismiss) },
         containerColor = pal.surface,
-        shape = RoundedCornerShape(6.dp)
+        shape = RoundedCornerShape(22.dp)
     )
 }
 

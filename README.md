@@ -1,8 +1,9 @@
-# Tocata — reproductor de música vintage y minimalista para Android
+# Tocata — reproductor de música con discos LP
 
 - Inicio con carrusel de las últimas 5 canciones y botones grandes: Recientes, Canciones, Álbumes, Carpetas, Listas.
-- Al reproducir se abre un casete de los 80 con los dos carretes girando; la cinta pasa de un carrete al otro según avanza la canción.
-- Configuración: 3 paletas (Arena y salvia, Azul noche, Terracota y marfil) y modo Auto / Claro / Oscuro.
+- Al reproducir aparece un disco LP; la carátula va en el centro (la etiqueta) y gira mientras suena.
+- Diseño limpio y minimalista: tarjetas suaves, tipografía sans, barra de onda y botón de reproducción circular.
+- Configuración: 3 paletas vintage con la regla 60/30/10 (dominante, secundario, acento) y modo Auto / Claro / Oscuro.
 - Lee mp3, wav, m4a, flac, ogg y mp4 de todas las carpetas; carátulas, listas propias, favoritos, cola, velocidad y temporizador.
 - Reproducción en segundo plano con notificación.
 

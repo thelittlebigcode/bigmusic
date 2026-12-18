@@ -6,24 +6,31 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 
-/** Reproductor completo: el casete gira mientras suena la canción. */
+/** Reproductor completo: un disco LP con la carátula en el centro, girando mientras suena. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NowPlaying(vm: PlayerViewModel, ui: Ui, onClose: () -> Unit) {
@@ -32,6 +39,7 @@ fun NowPlaying(vm: PlayerViewModel, ui: Ui, onClose: () -> Unit) {
     var showQueue by remember { mutableStateOf(false) }
     var showSpeed by remember { mutableStateOf(false) }
     var showTimer by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     val frac = if (vm.durationMs > 0) (vm.positionMs.toFloat() / vm.durationMs).coerceIn(0f, 1f) else 0f
     val timerActive = vm.sleepEnd > System.currentTimeMillis()
 
@@ -42,37 +50,63 @@ fun NowPlaying(vm: PlayerViewModel, ui: Ui, onClose: () -> Unit) {
             .pointerInput(Unit) {}
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = 22.dp)
     ) {
-        Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) { Icon(Icons.Outlined.KeyboardArrowDown, "Cerrar", tint = pal.ink) }
-            Spacer(Modifier.weight(1f))
-            if (vm.queue.isNotEmpty()) {
-                Text("${vm.queueIndex + 1} / ${vm.queue.size}", style = Ty.counterSmall, color = pal.muted)
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            RoundIcon(Icons.Outlined.KeyboardArrowDown, "Cerrar", onClose)
+            Text(
+                "Reproduciendo", style = Ty.title, color = pal.ink, textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f)
+            )
+            RoundIcon(Icons.AutoMirrored.Outlined.QueueMusic, "Cola", { showQueue = true })
+        }
+
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            val d = maxOf(120.dp, minOf(maxWidth, maxHeight - 24.dp))
+            VinylView(s, vm.isPlaying, Modifier.size(d), artPx = 600)
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val fav = s != null && vm.isFav(s.key)
+            IconButton(onClick = { s?.let { vm.toggleFav(it.key) } }) {
+                Icon(
+                    if (fav) Icons.Filled.Favorite else Icons.Outlined.Favorite, "Favorito",
+                    tint = if (fav) pal.accent else pal.muted
+                )
             }
-            Spacer(Modifier.width(12.dp))
-        }
-
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            CassetteView(vm.isPlaying, frac, s, Modifier.fillMaxWidth())
-        }
-
-        Spacer(Modifier.height(18.dp))
-        Text(
-            s?.title ?: "Nada en reproducción", style = Ty.h2, color = pal.ink,
-            maxLines = 2, overflow = TextOverflow.Ellipsis
-        )
-        Text(s?.artist ?: "", style = Ty.body, color = pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-
-        Spacer(Modifier.height(12.dp))
-        SeekBar(frac, onSeek = { vm.seekTo(it) })
-        Row(Modifier.fillMaxWidth()) {
-            Text(formatTime(vm.positionMs), style = Ty.counter, color = pal.ink)
-            Spacer(Modifier.weight(1f))
-            Text("-${formatTime(vm.durationMs - vm.positionMs)}", style = Ty.counter, color = pal.muted)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    s?.title ?: "Nada en reproducción", style = Ty.h2, color = pal.ink,
+                    textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    s?.artist ?: "", style = Ty.body, color = pal.muted, textAlign = TextAlign.Center,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreHoriz, "Más opciones", tint = pal.muted) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    MenuItem("Añadir a una lista") { menu = false; s?.let { ui.addToList(listOf(it)) } }
+                    MenuItem("Velocidad") { menu = false; showSpeed = true }
+                    MenuItem(if (timerActive) "Temporizador (activo)" else "Temporizador") {
+                        menu = false
+                        vm.refreshState()
+                        showTimer = true
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.height(10.dp))
+        WaveSeek(frac, seed = s?.key.hashCode(), onSeek = { vm.seekTo(it) })
+        Row(Modifier.fillMaxWidth()) {
+            Text(formatTime(vm.positionMs), style = Ty.counter, color = pal.ink)
+            Spacer(Modifier.weight(1f))
+            Text(formatTime(vm.durationMs), style = Ty.counter, color = pal.muted)
+        }
+
+        Spacer(Modifier.height(14.dp))
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -81,21 +115,29 @@ fun NowPlaying(vm: PlayerViewModel, ui: Ui, onClose: () -> Unit) {
             IconButton(onClick = { vm.toggleShuffle() }) {
                 Icon(Icons.Outlined.Shuffle, "Aleatorio", tint = if (vm.shuffle) pal.ink else pal.muted.copy(alpha = 0.6f))
             }
-            IconButton(onClick = { vm.previous() }, modifier = Modifier.size(52.dp)) {
-                Icon(Icons.Outlined.SkipPrevious, "Anterior", tint = pal.ink, modifier = Modifier.size(34.dp))
+            IconButton(onClick = { vm.previous() }, modifier = Modifier.size(54.dp)) {
+                Icon(Icons.Filled.SkipPrevious, "Anterior", tint = pal.ink, modifier = Modifier.size(34.dp))
             }
             Box(
-                Modifier.size(68.dp).clip(RoundedCornerShape(6.dp)).background(pal.accent).clickable { vm.togglePlay() },
+                Modifier
+                    .size(74.dp)
+                    .shadow(
+                        12.dp, CircleShape,
+                        ambientColor = Color.Black.copy(alpha = 0.15f), spotColor = Color.Black.copy(alpha = 0.30f)
+                    )
+                    .clip(CircleShape)
+                    .background(pal.ink)
+                    .clickable { vm.togglePlay() },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    if (vm.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                    if (vm.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                     if (vm.isPlaying) "Pausar" else "Reproducir",
-                    tint = pal.onAccent, modifier = Modifier.size(40.dp)
+                    tint = pal.onInk, modifier = Modifier.size(38.dp)
                 )
             }
-            IconButton(onClick = { vm.next() }, modifier = Modifier.size(52.dp)) {
-                Icon(Icons.Outlined.SkipNext, "Siguiente", tint = pal.ink, modifier = Modifier.size(34.dp))
+            IconButton(onClick = { vm.next() }, modifier = Modifier.size(54.dp)) {
+                Icon(Icons.Filled.SkipNext, "Siguiente", tint = pal.ink, modifier = Modifier.size(34.dp))
             }
             IconButton(onClick = { vm.cycleRepeat() }) {
                 Icon(
@@ -105,31 +147,7 @@ fun NowPlaying(vm: PlayerViewModel, ui: Ui, onClose: () -> Unit) {
                 )
             }
         }
-
-        Row(
-            Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            val fav = s != null && vm.isFav(s.key)
-            IconButton(onClick = { s?.let { vm.toggleFav(it.key) } }) {
-                Icon(
-                    if (fav) Icons.Filled.Favorite else Icons.Outlined.Favorite, "Favorito",
-                    tint = if (fav) pal.ink else pal.muted
-                )
-            }
-            IconButton(onClick = { s?.let { ui.addToList(listOf(it)) } }) {
-                Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, "Añadir a una lista", tint = pal.muted)
-            }
-            IconButton(onClick = { showQueue = true }) {
-                Icon(Icons.AutoMirrored.Outlined.QueueMusic, "Cola", tint = pal.muted)
-            }
-            IconButton(onClick = { showSpeed = true }) {
-                Icon(Icons.Outlined.Speed, "Velocidad", tint = if (vm.speed != 1f) pal.ink else pal.muted)
-            }
-            IconButton(onClick = { vm.refreshState(); showTimer = true }) {
-                Icon(Icons.Outlined.Timer, "Temporizador", tint = if (timerActive) pal.ink else pal.muted)
-            }
-        }
+        Spacer(Modifier.height(20.dp))
     }
 
     if (showQueue) {
@@ -137,11 +155,11 @@ fun NowPlaying(vm: PlayerViewModel, ui: Ui, onClose: () -> Unit) {
             onDismissRequest = { showQueue = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = pal.surface,
-            shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
+            shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
         ) {
             Text(
                 "Cola de reproducción", style = Ty.h2, color = pal.ink,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp)
             )
             val state = rememberLazyListState(initialFirstVisibleItemIndex = (vm.queueIndex - 2).coerceAtLeast(0))
             LazyColumn(state = state, modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
@@ -149,15 +167,15 @@ fun NowPlaying(vm: PlayerViewModel, ui: Ui, onClose: () -> Unit) {
                     val cur = i == vm.queueIndex
                     Row(
                         Modifier.fillMaxWidth().clickable { vm.jumpTo(i) }
-                            .padding(start = 20.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                            .padding(start = 22.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Cover(q, Modifier.size(40.dp), px = 100)
-                        Spacer(Modifier.width(12.dp))
+                        Cover(q, Modifier.size(44.dp), px = 100, corner = 12.dp)
+                        Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
                                 q.title,
-                                style = Ty.row.copy(fontWeight = if (cur) FontWeight.Bold else FontWeight.Medium),
+                                style = Ty.row.copy(fontWeight = if (cur) FontWeight.ExtraBold else FontWeight.SemiBold),
                                 color = pal.ink, maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
                             Text(q.artist, style = Ty.sub, color = pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -191,7 +209,7 @@ fun NowPlaying(vm: PlayerViewModel, ui: Ui, onClose: () -> Unit) {
                 }
             },
             confirmButton = { TBtn("Cerrar") { showSpeed = false } },
-            containerColor = pal.surface, shape = RoundedCornerShape(6.dp)
+            containerColor = pal.surface, shape = RoundedCornerShape(22.dp)
         )
     }
 
@@ -212,7 +230,7 @@ fun NowPlaying(vm: PlayerViewModel, ui: Ui, onClose: () -> Unit) {
                 }
             },
             confirmButton = { TBtn("Cerrar") { showTimer = false } },
-            containerColor = pal.surface, shape = RoundedCornerShape(6.dp)
+            containerColor = pal.surface, shape = RoundedCornerShape(22.dp)
         )
     }
 }

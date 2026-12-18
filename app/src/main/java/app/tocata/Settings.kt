@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,10 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -40,24 +37,28 @@ fun SettingsScreen(vm: PlayerViewModel, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("Configuración", onBack)
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            SectionLabel("Paleta de colores")
+            Text("Paleta de colores", style = Ty.title, color = pal.ink)
+            Text(
+                "Cada paleta usa 3 colores con la regla 60 / 30 / 10: dominante, secundario y acento.",
+                style = Ty.sub, color = pal.muted
+            )
             Palettes.forEachIndexed { i, def ->
                 PaletteCard(def, selected = i == vm.paletteIndex) { vm.setPalette(i) }
             }
 
             Spacer(Modifier.height(10.dp))
-            SectionLabel("Apariencia")
+            Text("Apariencia", style = Ty.title, color = pal.ink)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Btn("Auto", Icons.Outlined.BrightnessAuto, filled = vm.themeMode == 0) { vm.setThemeMode(0) }
-                Btn("Claro", Icons.Outlined.LightMode, filled = vm.themeMode == 1) { vm.setThemeMode(1) }
-                Btn("Oscuro", Icons.Outlined.DarkMode, filled = vm.themeMode == 2) { vm.setThemeMode(2) }
+                Btn("Auto", Icons.Outlined.BrightnessAuto, filled = vm.themeMode == 0, modifier = Modifier.weight(1f)) { vm.setThemeMode(0) }
+                Btn("Claro", Icons.Outlined.LightMode, filled = vm.themeMode == 1, modifier = Modifier.weight(1f)) { vm.setThemeMode(1) }
+                Btn("Oscuro", Icons.Outlined.DarkMode, filled = vm.themeMode == 2, modifier = Modifier.weight(1f)) { vm.setThemeMode(2) }
             }
 
             Spacer(Modifier.height(10.dp))
-            SectionLabel("Biblioteca")
+            Text("Biblioteca", style = Ty.title, color = pal.ink)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Incluir videos mp4", style = Ty.row, color = pal.ink)
@@ -67,14 +68,12 @@ fun SettingsScreen(vm: PlayerViewModel, onBack: () -> Unit) {
                     checked = vm.includeVideo,
                     onCheckedChange = { vm.setIncludeVideo(it) },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = pal.onAccent, checkedTrackColor = pal.accent,
-                        checkedBorderColor = pal.line,
-                        uncheckedThumbColor = pal.muted, uncheckedTrackColor = pal.surface,
-                        uncheckedBorderColor = pal.line
+                        checkedThumbColor = pal.onInk, checkedTrackColor = pal.ink, checkedBorderColor = pal.ink,
+                        uncheckedThumbColor = pal.muted, uncheckedTrackColor = pal.tile, uncheckedBorderColor = pal.line
                     )
                 )
             }
-            Row { Btn("Actualizar biblioteca", Icons.Outlined.Refresh) { vm.reload() } }
+            Btn("Actualizar biblioteca", Icons.Outlined.Refresh, modifier = Modifier.fillMaxWidth()) { vm.reload() }
 
             Spacer(Modifier.height(16.dp))
             Text("Tocata 1.0", style = Ty.counterSmall, color = pal.muted)
@@ -85,32 +84,34 @@ fun SettingsScreen(vm: PlayerViewModel, onBack: () -> Unit) {
 @Composable
 private fun PaletteCard(def: PaletteDef, selected: Boolean, onClick: () -> Unit) {
     val pal = LocalPal.current
-    val shape = RoundedCornerShape(6.dp)
-    Row(
+    val shape = RoundedCornerShape(18.dp)
+    Column(
         Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(pal.surface)
-            .border(if (selected) 2.dp else 1.dp, if (selected) pal.ink else pal.line, shape)
+            .softCard(pal, 18.dp)
+            .then(if (selected) Modifier.border(2.dp, pal.ink, shape) else Modifier)
             .clickable(onClick = onClick)
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(16.dp)
     ) {
-        Swatch(def.swatchA)
-        Spacer(Modifier.width(6.dp))
-        Swatch(def.swatchB)
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(def.name, style = Ty.row, color = pal.ink)
-            Text(def.note, style = Ty.sub, color = pal.muted)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(def.name, style = Ty.row, color = pal.ink)
+                Text(def.note, style = Ty.sub, color = pal.muted)
+            }
+            if (selected) Icon(Icons.Outlined.Check, "Seleccionada", tint = pal.ink)
         }
-        if (selected) Icon(Icons.Outlined.Check, "Seleccionada", tint = pal.ink)
+        Spacer(Modifier.height(12.dp))
+        // la proporción 60 / 30 / 10 hecha barra
+        Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp))) {
+            Row(Modifier.weight(60f).fillMaxSize().background(def.dominant)) {}
+            Row(Modifier.weight(30f).fillMaxSize().background(def.secondary)) {}
+            Row(Modifier.weight(10f).fillMaxSize().background(def.accent)) {}
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth()) {
+            Text("60 %", style = Ty.counterSmall, color = pal.muted, modifier = Modifier.weight(60f))
+            Text("30 %", style = Ty.counterSmall, color = pal.muted, modifier = Modifier.weight(30f))
+            Text("10 %", style = Ty.counterSmall, color = pal.muted, modifier = Modifier.weight(10f))
+        }
     }
-}
-
-@Composable
-private fun Swatch(color: androidx.compose.ui.graphics.Color) {
-    Box(
-        Modifier.size(30.dp).background(color, CircleShape).border(1.dp, LocalPal.current.muted.copy(alpha = 0.5f), CircleShape)
-    )
 }
